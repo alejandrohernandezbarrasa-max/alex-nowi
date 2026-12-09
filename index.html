@@ -1572,7 +1572,7 @@ render();renderIdeas(localIdeas);sync();
 const offline=()=>status('Guardado solo en este navegador','warn');
 const timer=setTimeout(()=>{if(!ref)offline();else status('Sin conexión por ahora; puede no estar al día','warn')},10000);
 // Base de datos: dentro de Claude usa la suya; en GitHub usa Firebase si está configurado
-const FIREBASE_CONFIG=null; // pega aquí la configuración de Firebase para que en GitHub se guarde para los dos
+const FIREBASE_CONFIG={apiKey:"AIzaSyC-cqQ214RdJvBkdhE68Lc2U_xa-gMEpXQ",authDomain:"alex-nowi.firebaseapp.com",projectId:"alex-nowi",storageBucket:"alex-nowi.firebasestorage.app",messagingSenderId:"891661297783",appId:"1:891661297783:web:dfef17394fe39a277bbe72"}; // pega aquí la configuración de Firebase para que en GitHub se guarde para los dos
 const loadJS=u=>new Promise((ok,ko)=>{const t=document.createElement('script');t.src=u;t.onload=ok;t.onerror=ko;document.head.appendChild(t)});
 function getDB(){
   if(window.claude&&claude.use)return claude.use('db');
