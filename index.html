@@ -1629,6 +1629,10 @@ let forced=null;
 const fmt=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false});
 const madMin=()=>{const[h,m]=fmt.format(new Date()).split(':').map(Number);return h*60+m};
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
+function skyPhase(){const n=madMin(),a=toMin(WX.sunrise)??500,b=toMin(WX.sunset)??1070;
+  if(Math.abs(n-a)<=35)return'alba';if(Math.abs(n-b)<=35)return'ocaso';return n<a||n>b?'noche':'dia'}
+const SKY={dia:[['0','#6fb7ea'],['.55','#a9d6f5'],['1','#dff0fb']],alba:[['0','#5b6aa8'],['.45','#e7a3a0'],['.8','#f8c493'],['1','#fde3c6']],
+  ocaso:[['0','#3d3f7e'],['.45','#c86f86'],['.8','#ef9a6a'],['1','#f8c98e']],noche:[['0','#070d24'],['.6','#14204a'],['1','#26305e']]};
 function night(){const n=madMin(),a=toMin(WX.sunrise)??500,b=toMin(WX.sunset)??1070;return n<a||n>=b}
 const ICON={sol:'<circle cx="16" cy="16" r="7" fill="#f2b134"/><g stroke="#f2b134" stroke-width="2.4" stroke-linecap="round"><path d="M16 2v4M16 26v4M2 16h4M26 16h4M6 6l3 3M23 23l3 3M26 6l-3 3M9 23l-3 3"/></g>',
   luna:'<path d="M20 4a12 12 0 1 0 8 18A10 10 0 0 1 20 4z" fill="#f2d98a"/>',
@@ -1643,7 +1647,7 @@ function icon(c,n){const sky=n?ICON.luna:ICON.sol,small=`<g transform="translate
 function clouds(n,col,op){let o='';const P=[[40,60,1],[300,30,1.3],[560,70,.9],[700,20,1.1],[160,120,.8],[460,110,1],[820,130,.8]];
   for(let k=0;k<n&&k<P.length;k++){const[x,y,sc]=P[k];o+=`<g class="${k%2?'cloudB':'cloudA'}"><use href="#cloud" transform="translate(${x} ${y}) scale(${sc})" fill="${col}" opacity="${op}"/></g>`}return o}
 function paintWx(){
-  const c=forced||WX.cond||'soleado',n=night(),key=c+n+view;
+  const c=forced||WX.cond||'soleado',n=night(),ph=skyPhase(),key=c+ph+view;
   // texto de la esquina
   $('wxIcon').innerHTML=icon(c,n);
   $('wxText').textContent=`Madrid · ${WX.temp!=null?Math.round(WX.temp)+'°':''} ${c==='soleado'&&n?'Despejado':WXN[c]||''}`.replace(/\s+/g,' ').trim();
@@ -1651,10 +1655,13 @@ function paintWx(){
   if(key===lastKey)return;lastKey=key;
   const tint={soleado:null,parcial:['#c9d6e2',.15],nublado:['#9aa3ad',.42],lluvia:['#6f7a86',.55],tormenta:['#3e4652',.7],nieve:['#c8d3de',.45],niebla:['#e4e2e0',.55]}[c];
   let b='';
-  if(n)b+=`<rect width="900" height="640" fill="#141a33" opacity=".88"/>`+Array.from({length:40},(_,k)=>`<circle class="twinkle" style="animation-delay:${(k%7)*.4}s" cx="${(k*137)%900}" cy="${(k*71)%260+6}" r="${k%3?1.2:1.8}" fill="#fff" opacity=".9"/>`).join('');
+  // cielo según la hora: día, amanecer, atardecer o noche
+  b+=`<defs><linearGradient id="skyPh" x1="0" y1="0" x2="0" y2="1">${SKY[ph].map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient></defs><rect width="900" height="640" fill="url(#skyPh)"/>`;
+  if(ph==='alba'||ph==='ocaso')b+=`<circle cx="${ph==='alba'?110:790}" cy="300" r="70" fill="#ffd9a0" opacity=".35"/><circle cx="${ph==='alba'?110:790}" cy="300" r="40" fill="#ffb067"/>`;
+  if(n)b+=Array.from({length:40},(_,k)=>`<circle class="twinkle" style="animation-delay:${(k%7)*.4}s" cx="${(k*137)%900}" cy="${(k*71)%260+6}" r="${k%3?1.2:1.8}" fill="#fff" opacity=".9"/>`).join('');
   if(tint)b+=`<rect width="900" height="640" fill="${tint[0]}" opacity="${n?tint[1]*.6:tint[1]}"/>`;
   const showSky=c==='soleado'||c==='parcial';
-  if(showSky)b+=n?`<g transform="translate(806 132)"><circle r="30" fill="#f2d98a"/><circle cx="12" cy="-8" r="26" fill="#141a33" opacity=".92"/></g>`:`<circle cx="806" cy="132" r="40" fill="#f2b134" opacity=".25"/><circle cx="806" cy="132" r="34" fill="#f2b134"/>`;
+  if(showSky&&(ph==='dia'||ph==='noche'))b+=n?`<g transform="translate(806 132)"><circle r="30" fill="#f2d98a"/><circle cx="12" cy="-8" r="26" fill="#141a33" opacity=".92"/></g>`:`<circle cx="806" cy="132" r="40" fill="#f2b134" opacity=".25"/><circle cx="806" cy="132" r="34" fill="#f2b134"/>`;
   const cc=n?'#4a5068':'#fff',cd=n?'#3a3f55':'#8d97a3';
   b+={soleado:'',parcial:clouds(3,cc,.9),nublado:clouds(7,c==='nublado'?(n?cc:'#eef1f4'):cc,.95),lluvia:clouds(7,cd,.95),tormenta:clouds(7,n?'#2c3042':'#5b6370',1),nieve:clouds(6,n?cc:'#eef1f4',.95),niebla:''}[c]||'';
   const prec=c==='lluvia'||c==='tormenta'?`<g class="rainA"><rect x="0" y="-72" width="900" height="712" fill="url(#rainP)"/></g>`:c==='nieve'?`<g class="snowA"><rect x="-40" y="-120" width="980" height="760" fill="url(#snowP)"/></g>`:'';
@@ -1664,7 +1671,7 @@ function paintWx(){
     <g class="fogB" opacity=".8"><rect x="-260" y="60" width="1420" height="620" fill="#fff" filter="url(#fogF2)"/></g></g>`:'';
   $('wxBack').innerHTML=b+prec+flash;
   // en el jardín la lluvia, la nieve y la niebla caen por delante
-  $('wxFront').innerHTML=['jardin','arganda','humanes','fuenlabrada','sainz','cole','clineal','leganes'].includes(view)?(n?'<rect width="900" height="640" fill="#141a33" opacity=".35"/>':'')+(tint&&c!=='parcial'?`<rect width="900" height="640" fill="${tint[0]}" opacity="${tint[1]*.35}"/>`:'')+prec+fog+flash:fog&&view==='casa'?fog:'';
+  $('wxFront').innerHTML=['jardin','arganda','humanes','fuenlabrada','sainz','cole','clineal','leganes'].includes(view)?(n?'<rect width="900" height="640" fill="#141a33" opacity=".35"/>':ph==='alba'||ph==='ocaso'?'<rect width="900" height="640" fill="#f08a5d" opacity=".14"/>':'')+(tint&&c!=='parcial'?`<rect width="900" height="640" fill="${tint[0]}" opacity="${tint[1]*.35}"/>`:'')+prec+fog+flash:view==='casa'?(n?'<rect y="584" width="900" height="56" fill="#0d1430" opacity=".55"/>':ph==='alba'||ph==='ocaso'?'<rect y="584" width="900" height="56" fill="#5a2d40" opacity=".22"/>':'')+fog:'';
 }
 function tickClock(){$('clock').textContent=fmt.format(new Date());paintWx()}
 tickClock();setInterval(tickClock,15000);
