@@ -1586,7 +1586,7 @@ async function ideaOp(op,d){
 $('form').onsubmit=async e=>{
   e.preventDefault();const v=$('idea').value.trim();if(!v)return;$('idea').value='';
   const d={text:v.slice(0,160),by:who||'',done:false,t:Date.now()};
-  if(ideasCol){try{await ideasCol.add(d)}catch(err){status('No se pudo guardar ahora mismo','warn')}}
+  if(ideasCol){try{await ideasCol.add(d)}catch(err){localIdeas.push({...d,id:'l'+d.t});ls.set('an-ideas',JSON.stringify(localIdeas));status('Sin conexión: la idea se compartirá al volver','warn')}}
   else{localIdeas.push({...d,id:'l'+d.t});ls.set('an-ideas',JSON.stringify(localIdeas));renderIdeas(localIdeas)}
 };
 
@@ -1612,6 +1612,10 @@ getDB().then(d=>{
     if(drag||pending||s.metadata.hasPendingWrites)return;
     if(s.exists){S=clean(s.data());if(sel&&!S.items.some(i=>i.id===sel))sel=null;render()}
   },()=>{clearTimeout(timer);offline();ref=null});
+  // ideas que se quedaron guardadas solo en este navegador: se suben para que las veáis los dos
+  {const pend=localIdeas.filter(i=>String(i.id).startsWith('l')&&i.text);
+   if(pend.length)Promise.all(pend.map(i=>ideasCol.add({text:String(i.text).slice(0,160),by:String(i.by||''),done:!!i.done,t:+i.t||Date.now()})))
+     .then(()=>{localIdeas=localIdeas.filter(i=>!pend.includes(i));ls.set('an-ideas',JSON.stringify(localIdeas));status(`${pend.length} idea${pend.length>1?'s':''} compartida${pend.length>1?'s':''} con tu pareja`,'ok')}).catch(()=>{})}
   ideasCol.orderBy('t').onSnapshot(q=>renderIdeas(q.docs.map(x=>({...x.data(),id:x.id}))),()=>{ideasCol=null;renderIdeas(localIdeas)});
 }).catch(()=>{clearTimeout(timer);offline()});
 
